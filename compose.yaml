@@ -1,0 +1,18 @@
+# The shop on your own computer, to try everything without AWS.
+services:
+  database:
+    image: postgres:17-alpine
+    environment: { POSTGRES_PASSWORD: local-only }
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck: { test: [CMD, pg_isready, -U, postgres], interval: 1s, retries: 30 }
+  setup:
+    build: .
+    command: [node, shop/setup.ts]
+    environment: &database { DB_HOST: database, DB_USER: postgres, DB_PASSWORD: local-only, DB_NAME: postgres }
+    depends_on: { database: { condition: service_healthy } }
+  shop:
+    build: .
+    environment: *database
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: { setup: { condition: service_completed_successfully } }
+    healthcheck: { test: [CMD, wget, -qO-, "http://127.0.0.1:8080/health"], interval: 1s, retries: 30 }
