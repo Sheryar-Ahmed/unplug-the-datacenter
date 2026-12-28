@@ -64,10 +64,8 @@ jobs:
         with: { terraform_version: 1.17.3, terraform_wrapper: false }
       - run: terraform fmt -check -diff -recursive
       - if: ${{ !cancelled() }}
-        run: terraform init -backend=false -input=false
+        run: terraform init -backend=false -input=false -lockfile=readonly
       - if: ${{ !cancelled() }}
         run: terraform validate
       - if: ${{ !cancelled() }}
         run: terraform test
-      - if: ${{ !cancelled() }}
-        run: terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=windows_amd64 -platform=darwin_arm64 && cat .terraform.lock.hcl
