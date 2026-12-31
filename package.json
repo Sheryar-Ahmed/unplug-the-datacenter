@@ -1,0 +1,20 @@
+{
+  "name": "unplug-the-datacenter",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "What does each extra dollar of safety on AWS buy?",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc",
+    "customers": "node customers/run.ts"
+  },
+  "dependencies": { "pg": "^8.16.0" },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.15.0",
+    "typescript": "^7.1.2"
+  }
+}
