@@ -68,7 +68,7 @@ locals {
 output "shop" {
   description = "Hidden, because the logs on GitHub are public"
   sensitive   = true
-  value = "http://${aws_lb.shop.dns_name}"
+  value       = "http://${aws_lb.shop.dns_name}"
 }
 
 output "dark_zone_tests" {

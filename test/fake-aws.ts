@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
 import type { Aws } from "../experiment/aws.ts";
 
@@ -19,17 +21,37 @@ export function fakeAws(answers: Record<string, Answer>): { aws: Aws; asked: str
 export const option = (command: string[], name: string): string | undefined => command[command.indexOf(name) + 1];
 
 /**
- * Lets the real AWS tool check commands without sending them: with
- * --generate-cli-skeleton it only looks for wrong names, types and missing options.
+ * Lets the real AWS tool check commands without AWS: it sends them to a small
+ * server right here, with made-up keys. The tool only sends a command if every
+ * name, type and needed option is right. The server refuses all of them.
  */
 export async function checkCommands(commands: string[][]): Promise<void> {
-  const different = [...new Map(commands.map((command) => [command.map((word) => (word.startsWith("-") ? word : "")).join(" ") + command[1], command])).values()];
-  const wait = [...different];
-  await Promise.all(
-    Array.from({ length: 4 }, async () => {
-      for (let command = wait.pop(); command; command = wait.pop()) {
-        await promisify(execFile)("aws", [...command, "--region", "us-east-1", "--generate-cli-skeleton", "output"]);
-      }
-    }),
-  );
+  const received: string[] = [];
+  const server = http.createServer((request, response) => {
+    received.push(request.url!);
+    request.resume().on("end", () => response.writeHead(400).end());
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const env = { PATH: process.env["PATH"], AWS_ACCESS_KEY_ID: "made-up", AWS_SECRET_ACCESS_KEY: "made-up", AWS_MAX_ATTEMPTS: "1", AWS_EC2_METADATA_DISABLED: "true" };
+
+  const wait = [...new Map(commands.map((command) => [command.map((word, i) => (i < 2 || word.startsWith("--") ? word : "")).join(" "), command])).values()];
+  const different = wait.length;
+  try {
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        for (let command = wait.pop(); command; command = wait.pop()) {
+          const { code, stderr } = await promisify(execFile)("aws", [...command, "--region", "us-east-1", "--endpoint-url", endpoint], { env }).then(
+            () => ({ code: 0, stderr: "" }),
+            (error: { code: number; stderr: string }) => error,
+          );
+          // 254: the tool was happy and the server said no. 252: the command itself is wrong.
+          if (code !== 254) throw new Error(`aws ${command.join(" ")}\n${stderr}`);
+        }
+      }),
+    );
+    if (received.length !== different) throw new Error(`${different} commands, but ${received.length} were sent`);
+  } finally {
+    server.close();
+  }
 }

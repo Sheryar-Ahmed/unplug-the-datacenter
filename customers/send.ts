@@ -22,7 +22,8 @@ export async function sendOrders(
   for (let n = 0; ; n++) {
     const due = n / perSecond;
     await sleep(Math.max(0, (due - now()) * 1000));
-    if (enough(now(), now() - lastFailure)) break;
+    // A timer may ring a tiny bit too early.
+    if (enough(Math.max(due, now()), now() - lastFailure)) break;
     const sent = now();
     const id = `${test}-${String(n).padStart(7, "0")}`;
     orders.push(

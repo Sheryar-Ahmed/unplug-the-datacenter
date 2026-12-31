@@ -148,6 +148,6 @@ test("the cleanup gives the network back and tries again while a database is sti
 });
 
 test("the AWS tool really refuses a wrong command", { skip: !process.env["CI"] }, async () => {
-  await assert.rejects(checkCommands([["rds", "reboot-db-instance", "--force-failover"]]));
-  await assert.rejects(checkCommands([["ecs", "register-task-definition", "--cli-input-json", '{"family":"x","containerDefinitions":[{"nmae":"typo"}]}']]));
+  await assert.rejects(checkCommands([["rds", "reboot-db-instance", "--force-failover"]]), /db-instance-identifier/);
+  await assert.rejects(checkCommands([["ecs", "register-task-definition", "--cli-input-json", '{"family":"x","containerDefinitions":[{"nmae":"typo"}]}']]), /nmae/);
 });
