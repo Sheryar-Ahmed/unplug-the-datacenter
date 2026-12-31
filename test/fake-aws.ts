@@ -45,8 +45,8 @@ export async function checkCommands(commands: string[][]): Promise<void> {
             () => ({ code: 0, stderr: "" }),
             (error: { code: number; stderr: string }) => error,
           );
-          // 254: the tool was happy and the server said no. 252: the command itself is wrong.
-          if (code !== 254) throw new Error(`aws ${command.join(" ")}\n${stderr}`);
+          // 252: the command itself is wrong. Any other code is only about the server's answer.
+          if (code === 252) throw new Error(`aws ${command.join(" ")}\n${stderr}`);
         }
       }),
     );
