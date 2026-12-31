@@ -1,4 +1,5 @@
 import http from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
 
 /** A customer gives up after this. */
 export const PATIENCE_MS = 5000;
@@ -20,15 +21,27 @@ export function placeOrder(shop: string, id: string): Promise<boolean> {
   });
 }
 
-/** All order numbers the shop has saved. */
-export async function savedOrders(shop: string): Promise<Set<string>> {
+/** The numbers of all saved orders that come after `after`. */
+export async function savedOrders(shop: string, after = ""): Promise<Set<string>> {
   const all = new Set<string>();
-  for (let after = ""; ; ) {
-    const response = await fetch(`${shop}/orders?after=${after}`);
-    if (!response.ok) throw new Error(`the shop cannot list its orders: ${response.status}`);
-    const page = (await response.json()) as string[];
+  for (;;) {
+    const page = await ask<string[]>(`${shop}/orders?after=${after}`);
     if (page.length === 0) return all;
     page.forEach((id) => all.add(id));
     after = page.at(-1)!;
+  }
+}
+
+/** Reads something from the shop. One bad moment must not spoil a long test, so it tries five times. */
+export async function ask<T>(url: string): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(PATIENCE_MS) });
+      if (!response.ok) throw new Error(`${response.status}`);
+      return (await response.json()) as T;
+    } catch (error) {
+      if (tries === 5) throw new Error(`the shop does not answer ${new URL(url).pathname}`, { cause: error });
+      await sleep(1000);
+    }
   }
 }

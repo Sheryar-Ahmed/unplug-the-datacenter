@@ -85,14 +85,23 @@ resource "aws_ecr_repository" "shop" {
   force_delete         = true
 }
 
+# Every run brings its own image. AWS throws them away after a day.
+resource "aws_ecr_lifecycle_policy" "shop" {
+  repository = aws_ecr_repository.shop.name
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "Delete after one day"
+      selection    = { tagStatus = "any", countType = "sinceImagePushed", countUnit = "days", countNumber = 1 }
+      action       = { type = "expire" }
+    }]
+  })
+}
+
 output "state_bucket" {
   value = aws_s3_bucket.state.id
 }
 
-output "image_repository" {
-  value = aws_ecr_repository.shop.repository_url
-}
-
-output "github_role" {
-  value = aws_iam_role.github.arn
+output "account" {
+  value = local.account
 }
