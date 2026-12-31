@@ -66,12 +66,9 @@ locals {
 }
 
 output "shop" {
-  value = "http://${aws_lb.shop.dns_name}"
-}
-
-output "database" {
-  description = "The name AWS uses for the database, to break and restore it"
-  value       = local.setup.aurora ? aws_rds_cluster.aurora[0].cluster_identifier : aws_db_instance.postgres[0].identifier
+  description = "Hidden, because the logs on GitHub are public"
+  sensitive   = true
+  value       = "http://${aws_lb.shop.dns_name}"
 }
 
 output "dark_zone_tests" {

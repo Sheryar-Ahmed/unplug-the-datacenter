@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import net from "node:net";
 import { after, before, beforeEach, test } from "node:test";
 import pg from "pg";
-import { placeOrder, savedOrders } from "../customers/order.ts";
+import { ask, placeOrder, savedOrders } from "../customers/order.ts";
 
 /** Needs a Postgres that may be broken: DB_HOST, DB_USER, DB_PASSWORD and DB_NAME. */
 const SHOP = "http://127.0.0.1:18080";
@@ -96,5 +96,19 @@ test("a deleted table means errors, not an empty new table", async () => {
   } finally {
     await admin.query("ALTER TABLE backup RENAME TO orders");
   }
+  await works();
+});
+
+test("the shop knows the address of its main database", async () => {
+  assert.match(await ask<string>(`${SHOP}/database`), /^\d+\.\d+\.\d+\.\d+$/);
+});
+
+test("the mistake deletes the table and says when", async () => {
+  const before = Date.now();
+  const output = execFileSync(process.execPath, ["shop/delete-table.ts"], { encoding: "utf8" });
+  const moment = Date.parse(/^deleted right after (\S+)$/m.exec(output)![1]!);
+  assert.ok(Math.abs(moment - before) < 10_000);
+  assert.equal(await order(), false);
+  await createTable();
   await works();
 });

@@ -1,5 +1,6 @@
-# Three roles. GitHub cannot create or change any role, only hand the other two
-# to AWS. Otherwise it could give itself more rights.
+# Two roles for GitHub: one runs the tests, and you approve every use of it. The
+# other cleans up every hour without asking, so it can only look and delete.
+# Neither can create or change a role. Otherwise it could give itself more rights.
 
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
@@ -7,6 +8,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 data "aws_iam_policy_document" "github_may_enter" {
+  for_each = toset(["aws", "aws-cleanup"])
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
@@ -18,11 +20,11 @@ data "aws_iam_policy_document" "github_may_enter" {
       variable = "token.actions.githubusercontent.com:aud"
       values   = ["sts.amazonaws.com"]
     }
-    # Only jobs in this repository's "aws" environment, never a stranger's pull request.
+    # Only jobs in this environment of this repository, never a stranger's pull request.
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.repository}:environment:aws"]
+      values   = ["repo:${var.repository}:environment:${each.key}"]
     }
     # And only from the main branch.
     condition {
@@ -35,7 +37,7 @@ data "aws_iam_policy_document" "github_may_enter" {
 
 resource "aws_iam_role" "github" {
   name                 = "utd-github"
-  assume_role_policy   = data.aws_iam_policy_document.github_may_enter.json
+  assume_role_policy   = data.aws_iam_policy_document.github_may_enter["aws"].json
   max_session_duration = 3 * 60 * 60
 }
 
@@ -97,7 +99,7 @@ data "aws_iam_policy_document" "github" {
   statement {
     sid       = "TheStateFiles"
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-    resources = ["${aws_s3_bucket.state.arn}/*"]
+    resources = ["${aws_s3_bucket.state.arn}/runs/*"]
   }
 
   # AWS makes the database password. GitHub can start that, but not read it.
@@ -133,6 +135,87 @@ resource "aws_iam_role_policy" "github" {
   name   = "run-the-tests"
   role   = aws_iam_role.github.id
   policy = data.aws_iam_policy_document.github.json
+}
+
+resource "aws_iam_role" "cleanup" {
+  name                 = "utd-cleanup"
+  assume_role_policy   = data.aws_iam_policy_document.github_may_enter["aws-cleanup"].json
+  max_session_duration = 3 * 60 * 60
+}
+
+data "aws_iam_policy_document" "cleanup" {
+  statement {
+    sid = "Look"
+    actions = [
+      "ec2:Describe*",
+      "ecs:Describe*",
+      "ecs:List*",
+      "elasticloadbalancing:Describe*",
+      "fis:Get*",
+      "fis:List*",
+      "logs:Describe*",
+      "logs:List*",
+      "rds:Describe*",
+      "rds:List*",
+    ]
+    resources = ["*"]
+  }
+  statement {
+    sid = "Delete"
+    actions = [
+      "ec2:DeleteInternetGateway",
+      "ec2:DeleteNetworkAcl",
+      "ec2:DeleteNetworkInterface",
+      "ec2:DeleteRoute",
+      "ec2:DeleteRouteTable",
+      "ec2:DeleteSecurityGroup",
+      "ec2:DeleteSubnet",
+      "ec2:DeleteVpc",
+      "ec2:DetachInternetGateway",
+      "ec2:DetachNetworkInterface",
+      "ec2:DisassociateAddress",
+      "ec2:DisassociateRouteTable",
+      "ec2:RevokeSecurityGroupEgress",
+      "ec2:RevokeSecurityGroupIngress",
+      "ecs:DeleteCluster",
+      "ecs:DeleteService",
+      "ecs:DeregisterTaskDefinition",
+      "ecs:StopTask",
+      # Terraform sets the number of app copies to 0 before it deletes them.
+      "ecs:UpdateService",
+      "elasticloadbalancing:Delete*",
+      "fis:DeleteExperimentTemplate",
+      "fis:StopExperiment",
+      "logs:DeleteLogGroup",
+      "rds:DeleteDBCluster",
+      "rds:DeleteDBClusterAutomatedBackup",
+      "rds:DeleteDBInstance",
+      "rds:DeleteDBInstanceAutomatedBackup",
+      "rds:DeleteDBSubnetGroup",
+    ]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "TheState"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.state.arn]
+  }
+  statement {
+    sid       = "TheStateFiles"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.state.arn}/runs/*"]
+  }
+  statement {
+    sid       = "FindTheRoles"
+    actions   = ["iam:GetRole"]
+    resources = [aws_iam_role.start_app.arn, aws_iam_role.cut_network.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "cleanup" {
+  name   = "look-and-delete"
+  role   = aws_iam_role.cleanup.id
+  policy = data.aws_iam_policy_document.cleanup.json
 }
 
 data "aws_iam_policy_document" "service_may_enter" {

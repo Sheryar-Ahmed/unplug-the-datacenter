@@ -1,7 +1,10 @@
 import http from "node:http";
 import { openDatabase, query } from "./database.ts";
 
-/** The shop: POST /orders/<id>, GET /orders?after=<id> and GET /health. */
+/**
+ * The shop: POST /orders/<id>, GET /orders?after=<id>,
+ * GET /health, and GET /database: the address of the main database right now.
+ */
 const PAGE = 1000;
 const pool = openDatabase();
 
@@ -24,6 +27,10 @@ const server = http.createServer(async (request, response) => {
     if (request.method === "GET" && url.pathname === "/orders") {
       const rows = await query<{ id: string }>(pool, "SELECT id FROM orders WHERE id > $1 ORDER BY id LIMIT $2", [url.searchParams.get("after") ?? "", PAGE]);
       return answer(200, rows.map((row) => row.id));
+    }
+    if (request.method === "GET" && url.pathname === "/database") {
+      const [row] = await query<{ address: string }>(pool, "SELECT host(inet_server_addr()) AS address");
+      return answer(200, row?.address);
     }
     answer(404, "not found");
   } catch (error) {

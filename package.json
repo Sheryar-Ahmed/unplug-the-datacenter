@@ -5,9 +5,9 @@
   "license": "MIT",
   "description": "What does each extra dollar of safety on AWS buy?",
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": { "node": ">=24.2" },
   "scripts": {
-    "test": "node --test \"test/*.test.ts\"",
+    "test": "node --test --test-timeout=60000 \"test/*.test.ts\"",
     "typecheck": "tsc",
     "customers": "node customers/run.ts"
   },

@@ -22,8 +22,8 @@ While the orders come in, kill the database in a second terminal: `docker compos
 
 - `shop/`: a small shop that says "thank you" only after Postgres has saved the order
 - `customers/`: sends the orders and counts what happened to them
-- `experiment/`: the claims from the plan, as code
+- `experiment/`: creates a setup on AWS, breaks it, counts, checks the claims and deletes everything
 - `infra/shop/`: Terraform for the four setups, and for cutting the network of a data center
 - `infra/account/`: Terraform for the AWS account: a budget, and a way in for GitHub without any stored key
 
-The Terraform is tested against a pretend AWS. It has not created anything real yet.
+The Terraform is tested against a pretend AWS. It has not created anything real yet. [How to run it on AWS](docs/aws-setup.md)

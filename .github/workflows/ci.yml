@@ -26,6 +26,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: shellcheck scripts/*.sh
 
   # The real container on the same kind of processor as on AWS.
   container:
@@ -45,6 +46,7 @@ jobs:
         run: |
           (sleep 5; docker compose kill --signal KILL database; sleep 5; docker compose start database) &
           node customers/run.ts --seconds 25 --output killed.json
+          docker compose run --rm --no-deps shop node shop/delete-table.ts | grep 'deleted right after 20'
           jq -e '.offlineSeconds >= 4 and .offlineSeconds <= 12 and .lost == 0' killed.json
       - if: failure()
         run: docker compose logs --tail 50
